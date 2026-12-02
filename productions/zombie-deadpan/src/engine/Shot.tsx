@@ -170,7 +170,7 @@ export const Shot: React.FC<{ spec: ShotSpec; cast: Record<string, CharacterSpec
       </defs>
       <rect width={W} height={H} fill="#111" />
       <g transform={`translate(${sx} ${sy}) rotate(${cam.roll ?? 0} ${W / 2} ${H / 2}) ${cam.roll ? `translate(${W / 2} ${H / 2}) scale(1.08) translate(${-W / 2} ${-H / 2})` : ""}`}>
-        <g filter={`url(#${sid}boil)`}>
+        <g>
           {set.back}
           {portals}
           {items.map((it, i) => <React.Fragment key={i}>{it.el}</React.Fragment>)}
@@ -181,9 +181,9 @@ export const Shot: React.FC<{ spec: ShotSpec; cast: Record<string, CharacterSpec
       {/* chỉnh màu kiểu tranh vẽ: tint + bloom + giấy + vignette + hạt */}
       <rect width={W} height={H} fill={g.tint} opacity={g.a} style={{ mixBlendMode: "multiply" }} />
       <rect width={W} height={H} fill={`url(#${sid}bloom)`} style={{ mixBlendMode: "screen" }} />
-      <rect width={W} height={H} filter={`url(#${sid}paper)`} opacity={0.1} style={{ mixBlendMode: "multiply" }} />
+      <rect width={W} height={H} filter={`url(#${sid}paper)`} opacity={0.05} style={{ mixBlendMode: "multiply" }} />
       <rect width={W} height={H} fill={`url(#${sid}vig)`} />
-      <rect width={W} height={H} filter={`url(#${sid}grain)`} opacity={0.06} style={{ mixBlendMode: "overlay" }} />
+      <rect width={W} height={H} filter={`url(#${sid}grain)`} opacity={0.025} style={{ mixBlendMode: "overlay" }} />
       {/* thoại */}
       {(spec.bubbles ?? []).filter((b) => f >= b.from && f < b.to && heads[b.who]).map((b, i) => (
         <Bubble key={i} x={heads[b.who].x} y={Math.max(220, heads[b.who].y)} text={b.text} age={f - b.from} side={b.side ?? 1} shout={b.shout} />

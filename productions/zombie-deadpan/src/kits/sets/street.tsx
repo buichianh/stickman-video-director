@@ -5,23 +5,73 @@ import { Board, Cam, Item, board, poly, proj, W, H } from "../../engine/projecti
 import { SetFn } from "./types";
 import { INK, ink, Planks } from "./paint";
 
-const HOUSE_COLORS = ["#c9a98a", "#9fb3a6", "#d6c49a", "#b89c9c", "#a7b0c4", "#c7b08f"];
+// Nhà đa dạng: rộng/hẹp, thấp/cao (1–2 tầng), lớn/nhỏ, mái nhọn/mái bằng/mái thấp, màu sáng/tối.
+// Thông số sinh ổn định từ chỉ số (cùng i → cùng căn nhà ở mọi shot).
+const WALLS = ["#c9a98a", "#9fb3a6", "#d6c49a", "#b89c9c", "#a7b0c4", "#c7b08f", "#ece3cf", "#f0e6c8", "#dfe7e2", "#e9d6cf", "#8c7a6e", "#6f7d86"];
+const ROOFS = ["#6d5a59", "#5b6170", "#7a4b3e", "#4d4a52", "#8a7d6b", "#556457"];
+type HouseP = { w: number; h: number; floors: number; roof: "gable" | "flat" | "low" | "hip"; roofH: number; wall: string; roofC: string; garage: boolean; chimney: boolean; porch: boolean; z: number };
+export const houseParams = (i: number): HouseP => {
+  const r = (k: number) => { const v = Math.sin(i * 91.7 + k * 13.3) * 43758.5; return v - Math.floor(v); };
+  const size = r(1);                                   // lớn ↔ nhỏ
+  const floors = r(2) > 0.55 ? 2 : 1;                  // cao ↔ thấp
+  const w = 460 + r(3) * 620 + size * 160;             // hẹp ↔ rộng (cm)
+  const h = (floors === 2 ? 560 : 300) + size * 90 + r(4) * 60;
+  const roofs: HouseP["roof"][] = ["gable", "gable", "flat", "low", "hip"];
+  const roof = roofs[Math.floor(r(5) * roofs.length)];
+  const roofH = roof === "flat" ? 30 : roof === "low" ? 90 + r(6) * 40 : 150 + r(6) * 160;
+  return { w, h, floors, roof, roofH, wall: WALLS[Math.floor(r(7) * WALLS.length)], roofC: ROOFS[Math.floor(r(8) * ROOFS.length)],
+    garage: w > 860 && r(9) > 0.3, chimney: roof !== "flat" && r(10) > 0.5, porch: r(11) > 0.55, z: 21.2 + r(12) * 2.6 };
+};
+// Xếp nhà dọc phố theo bề rộng thật, có khe hở ngẫu nhiên
+const HOUSES = (() => {
+  const o: { i: number; x: number; p: HouseP }[] = [];
+  for (const dir of [1, -1]) {
+    let x = dir > 0 ? 0 : -1;
+    for (let k = 0; k < 9; k++) {
+      const i = dir > 0 ? k : -k - 1;
+      const p = houseParams(i + 20);
+      const half = p.w / 200;
+      x += dir * half; o.push({ i, x, p }); x += dir * (half + 1.2 + Math.abs(Math.sin(i * 7.1)) * 2.4);
+    }
+  }
+  return o;
+})();
 
-const House: React.FC<{ i: number; graffiti?: string }> = ({ i, graffiti }) => {
-  const c = HOUSE_COLORS[i % HOUSE_COLORS.length];
-  const w = 720, h = 420;
+const House: React.FC<{ p: HouseP; graffiti?: string; seed: number }> = ({ p, graffiti, seed }) => {
+  const { w, h, roofH } = p;
+  const winRows = p.floors === 2 ? [-h * 0.74, -h * 0.32] : [-h * 0.55];
+  const usable = w - (p.garage ? 300 : 0);
+  const nWin = Math.max(1, Math.floor(usable / 230));
+  const x0 = -w / 2 + (p.garage ? 300 : 0);
+  const doorX = x0 + usable * (seed % 2 ? 0.3 : 0.62);
+  const roofPath = p.roof === "flat" ? `M${-w / 2 - 16} ${-h} L${-w / 2 - 16} ${-h - roofH} L${w / 2 + 16} ${-h - roofH} L${w / 2 + 16} ${-h} Z`
+    : p.roof === "hip" ? `M${-w / 2 - 30} ${-h} L${-w / 4} ${-h - roofH} L${w / 4} ${-h - roofH} L${w / 2 + 30} ${-h} Z`
+    : `M${-w / 2 - 30} ${-h} L0 ${-h - roofH} L${w / 2 + 30} ${-h} Z`;
   return <g>
-    <path d={`M${-w / 2 - 30} ${-h} L0 ${-h - 220 - (i % 3) * 30} L${w / 2 + 30} ${-h} Z`} fill={i % 2 ? "#6d5a59" : "#5b6170"} {...ink(7)} />
-    <rect x={-w / 2} y={-h} width={w} height={h} fill={c} {...ink(7)} />
-    {Array.from({ length: 9 }).map((_, k) => <line key={k} x1={-w / 2} x2={w / 2} y1={-h + 46 * k + 20} y2={-h + 46 * k + 20} stroke={INK} strokeWidth={1.5} opacity={0.18} />)}
+    {p.chimney && <rect x={w * 0.22} y={-h - roofH * 0.85} width={50} height={roofH * 0.6} fill="#8a5a4a" {...ink(6)} />}
+    <path d={roofPath} fill={p.roofC} {...ink(7)} />
+    {p.roof === "flat" && <rect x={-w / 2 - 16} y={-h - roofH - 14} width={w + 32} height={14} fill="#8d8680" {...ink(4)} />}
+    <rect x={-w / 2} y={-h} width={w} height={h} fill={p.wall} {...ink(7)} />
+    {Array.from({ length: Math.floor(h / 46) }).map((_, k) => <line key={k} x1={-w / 2} x2={w / 2} y1={-h + 46 * k + 20} y2={-h + 46 * k + 20} stroke={INK} strokeWidth={1.5} opacity={0.16} />)}
+    {p.floors === 2 && <rect x={-w / 2} y={-h * 0.52} width={w} height={12} fill="#00000022" />}
     <rect x={-w / 2} y={-h} width={w} height={h} fill="url(#wallShade)" />
-    {[-1, 1].map((s) => <g key={s} transform={`translate(${s * 200} ${-250})`}>
-      <rect x={-80} y={-80} width={160} height={130} fill="#2c2a33" {...ink(6)} />
-      <Planks w={140} h={-40} n={2} seed={i + s} />
-    </g>)}
-    <rect x={-55} y={-230} width={110} height={230} fill={i % 2 ? "#7b4a3a" : "#4f5d6e"} {...ink(6)} />
-    {i % 3 === 1 && <path d="M-55 -230 L40 -10 L55 0" stroke={INK} strokeWidth={6} fill="none" />}
-    {graffiti && <text x={0} y={-330} fontSize={70} textAnchor="middle" fill="#b3412f" fontFamily="Archivo Black" opacity={0.85} transform={`rotate(-4)`}>{graffiti}</text>}
+    {winRows.map((wy, ri) => Array.from({ length: nWin }).map((_, k) => {
+      const wx = x0 + (usable / nWin) * (k + 0.5);
+      if (ri === winRows.length - 1 && Math.abs(wx - doorX) < 110) return null;
+      const ww = 120 + ((seed + k) % 3) * 20, wh = 100;
+      const boarded = (seed * 3 + k + ri) % 3 !== 1;
+      return <g key={`${ri}${k}`} transform={`translate(${wx} ${wy})`}>
+        <rect x={-ww / 2} y={-wh / 2} width={ww} height={wh} fill="#2c2a33" {...ink(5)} />
+        {boarded ? <Planks w={ww - 10} h={-wh * 0.3} n={2} seed={seed + k} /> : <line x1={0} y1={-wh / 2} x2={0} y2={wh / 2} {...ink(4)} />}
+      </g>;
+    }))}
+    {p.garage && <g><rect x={-w / 2 + 30} y={-230} width={240} height={230} fill="#d8d2c6" {...ink(6)} />
+      {[1, 2, 3, 4].map((k) => <line key={k} x1={-w / 2 + 30} x2={-w / 2 + 270} y1={-230 + k * 46} y2={-230 + k * 46} {...ink(3)} />)}
+      <path d={`M${-w / 2 + 60} -60 l60 -40 l40 30`} stroke="#b3412f" strokeWidth={6} fill="none" /></g>}
+    <rect x={doorX - 55} y={-230} width={110} height={230} fill={seed % 2 ? "#7b4a3a" : "#4f5d6e"} {...ink(6)} />
+    {seed % 3 === 1 && <path d={`M${doorX - 55} -230 L${doorX + 40} -10 L${doorX + 55} 0`} stroke={INK} strokeWidth={6} fill="none" />}
+    {p.porch && <g><rect x={doorX - 110} y={-270} width={220} height={22} fill={p.roofC} {...ink(5)} />{[-100, 100].map((d) => <rect key={d} x={doorX + d - 6} y={-250} width={12} height={250} fill="#e8e0cf" {...ink(3.5)} />)}</g>}
+    {graffiti && <text x={0} y={-h * 0.82} fontSize={Math.min(70, w / 7)} textAnchor="middle" fill="#b3412f" fontFamily="Archivo Black" opacity={0.85} transform={`rotate(-4)`}>{graffiti}</text>}
     <rect x={-w / 2 - 20} y={-12} width={w + 40} height={20} fill="#8c7f72" {...ink(5)} />
   </g>;
 };
@@ -83,10 +133,7 @@ export const street: SetFn = (c, st) => {
     </g>
   );
   // ---- Nhà ----
-  for (let i = -6; i <= 6; i++) {
-    const x = i * 9.2 + (i === 0 ? 0 : 0);
-    push(board(c, x, 0, 22, <House i={i + 6} graffiti={i === -2 ? "NO BRAINS" : i === 3 ? "HELP?" : i === 1 ? "BRB" : undefined} />));
-  }
+  for (const hs of HOUSES) push(board(c, hs.x, 0, hs.p.z, <House p={hs.p} seed={hs.i + 20} graffiti={hs.i === -2 ? "NO BRAINS" : hs.i === 3 ? "HELP?" : hs.i === 1 ? "BRB" : hs.i === -5 ? "CLOSED (FOREVER)" : undefined} />));
   for (let i = -8; i <= 8; i++) push(board(c, i * 7.3 + 3, 0, 18.6, <Tree i={i + 8} />));
   for (let i = -4; i <= 4; i++) push(board(c, i * 14 + 6, 0, 16.2, <Lamp />));
   push(board(c, 9, 0, 11.6, <Car burnt />));

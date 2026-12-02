@@ -23,7 +23,8 @@ Ngày 41 của tận thế. Dale — áo choàng tắm, cốc cà phê, mặt l�
 Kỹ thuật chính:
 - **Parallax thật**: mọi vật đặt ở toạ độ mét (x, y, z); máy quay trượt/lùi → lớp gần chạy nhanh, lớp xa chạy chậm (s01 trượt ngang, s08/s09 lùi máy theo Dale).
 - **Portal**: cửa sổ, cửa chính, cửa kính siêu thị và **gương** là vùng cắt; nhân vật phía sau mặt phẳng tường chỉ hiện trong ô đó. Ảnh trong gương = nhân vật đặt ở z đối xứng qua mặt gương, lật ngang.
-- **Nét vẽ tay**: bộ lọc `feDisplacementMap` đổi seed mỗi 4 frame → viền "sôi" kiểu hoạt hình vẽ tay; thêm vân giấy, hạt phim, vignette.
+- **Nét sắc, không rung**: đã bỏ hiệu ứng "sôi" (displacement) cho dễ nhìn; chỉ giữ vân giấy và hạt phim rất nhẹ, vignette.
+- **Nhà đa dạng**: `houseParams()` trong `sets/street.tsx` sinh nhà rộng/hẹp, 1–2 tầng, lớn/nhỏ, mái nhọn/bằng/thấp/hông, có gara, hiên, ống khói, màu sáng/tối; xếp theo bề rộng thật với khoảng hở và độ lùi khác nhau.
 - **Âm thanh**: `scripts/audio.py` tổng hợp bằng numpy/scipy — nhạc lounge 90 BPM (Cmaj7–Am7–Dm7–G7), tiếng rên zombie (formant), gõ cửa, nhấp cà phê, lon đậu, chuông thu ngân, đèn chập chờn… Nhạc tắt đột ngột ở cảnh gương (im lặng deadpan), quay lại nhỏ, lọc thấp ở cảnh cuối như phát từ phòng khác.
 
 ## Chạy
