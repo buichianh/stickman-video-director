@@ -13,6 +13,11 @@
 </script>
 </head>
 <body>
-<script type="module" src="./scene.js"></script>
+<script type="module">
+  // ?film=zombie -> zombie.js, otherwise the street demo (scene.js)
+  const films = { street: './scene.js', zombie: './zombie.js' };
+  const film = new URLSearchParams(location.search).get('film') || 'street';
+  import(films[film] || films.street);
+</script>
 </body>
 </html>

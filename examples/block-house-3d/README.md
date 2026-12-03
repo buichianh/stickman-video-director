@@ -6,8 +6,12 @@ Một con phố 3D: mỗi ngôi nhà chỉ gồm các khối hộp và mái lăn
 refs/sample_reference.jpg   ảnh reference (ảnh mẫu, thay bằng ảnh của bạn)
 refs/crops.json             tọa độ 4 góc của từng bề mặt trong ảnh
 make_textures.py            cắt, nắn phối cảnh -> textures/*.png (+ _normal, _rough)
-scene.js                    dựng nhà khối, dán texture, animation
-render.mjs                  Chromium headless -> từng frame -> ffmpeg -> out/street.mp4
+world.js                    dựng phố dùng chung: nhà khối, ánh sáng, đạo cụ, stickman
+scene.js                    phim demo 10 giây (?film=street)
+zombie.js                   phim zombie ~50 giây (?film=zombie), camera snap theo lời dẫn
+audio/script.json           lời dẫn, mỗi câu một dòng
+align.py                    đo thời điểm bắt đầu từng câu -> audio/timings.json
+render.mjs                  Chromium headless -> từng frame -> ffmpeg -> out/<film>.mp4
 ```
 
 ## Chạy
@@ -40,3 +44,16 @@ node render.mjs             # -> out/street.mp4
 3. Chạy lại `python3 make_textures.py` và `node render.mjs`.
 
 Muốn thêm kiểu nhà mới: thêm một mục vào `crops.json` (ví dụ `facade_c`), rồi dùng tên đó trong `buildRow()` của `scene.js`.
+
+## Phim zombie: "Thị trấn yên bình nhất"
+
+Mỗi câu lời dẫn bắt đầu bằng một cú snap zoom (~0.3 giây) vào nhân vật hoặc đồ vật của câu đó. Từ câu 9 trở đi, cú snap gắt hơn và máy rung mạnh hơn.
+
+```bash
+# 1. đặt file giọng đọc vào audio/narration.mp3 (ElevenLabs, giọng "Bao Nguyen – Dramatic Storyteller")
+python3 align.py                    # đo khoảng lặng -> audio/timings.json
+node render.mjs --film zombie       # -> out/zombie.mp4 (có tiếng nếu có audio/narration.mp3)
+```
+
+Chưa có file audio thì `python3 align.py --estimate 48.96` sẽ ước lượng thời điểm từ số chữ của mỗi câu.
+Sửa lời dẫn: đổi `audio/script.json`, tạo lại giọng đọc, chạy lại `align.py`. Camera tự canh theo.

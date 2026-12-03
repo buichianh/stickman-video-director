@@ -1,5 +1,6 @@
 // Render the scene frame by frame in headless Chromium, then encode an MP4.
 //   node render.mjs                 -> out/street.mp4 (1280x720, 30 fps)
+//   node render.mjs --film zombie   -> out/zombie.mp4, narration muxed in if audio/ has it
 //   node render.mjs --fps 24 --w 1920 --h 1080 --still 3.5   (single PNG at t=3.5s)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,6 +16,7 @@ const FPS = Number(arg('fps', 30));
 const W = Number(arg('w', 1280));
 const H = Number(arg('h', 720));
 const STILL = arg('still', null);
+const FILM = arg('film', 'street');
 const OUT = path.join(ROOT, 'out');
 const FRAMES = path.join(OUT, 'frames');
 
@@ -31,7 +33,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 page.on('console', (m) => m.type() === 'error' && console.error('[page]', m.text()));
 page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.goto(`http://localhost:${port}/index.html?render&w=${W}&h=${H}`);
+await page.goto(`http://localhost:${port}/index.html?render&film=${FILM}&w=${W}&h=${H}`);
 await page.waitForFunction(() => window.ready);
 await page.evaluate(() => window.ready);
 
@@ -42,7 +44,7 @@ const grab = async (t) => {
 };
 
 if (STILL !== null) {
-  const file = path.join(OUT, `still_${STILL}.png`);
+  const file = path.join(OUT, `${FILM}_${STILL}.png`);
   fs.writeFileSync(file, await grab(Number(STILL)));
   console.log('wrote', path.relative(ROOT, file));
 } else {
@@ -53,9 +55,13 @@ if (STILL !== null) {
     fs.writeFileSync(path.join(FRAMES, `f_${String(i).padStart(4, '0')}.png`), await grab(i / FPS));
     if (i % 30 === 0) console.log(`frame ${i}/${total}`);
   }
-  const mp4 = path.join(OUT, 'street.mp4');
+  const mp4 = path.join(OUT, `${FILM}.mp4`);
+  const audio = await page.evaluate(() => window.AUDIO);
+  const audioFile = audio && path.join(ROOT, audio);
+  const audioArgs = audioFile && fs.existsSync(audioFile) ? ['-i', audioFile, '-c:a', 'aac', '-b:a', '192k'] : [];
+  if (audio && !audioArgs.length) console.warn(`no ${audio} yet: video is silent`);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(FRAMES, 'f_%04d.png'),
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', mp4], { stdio: 'inherit' });
+    ...audioArgs, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', mp4], { stdio: 'inherit' });
   console.log('wrote', path.relative(ROOT, mp4));
 }
 await browser.close();
