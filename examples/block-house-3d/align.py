@@ -4,8 +4,8 @@
   python3 align.py                         # audio/narration.mp3 -> audio/timings.json
   python3 align.py --estimate 48.96        # no audio yet: guess from word counts
 
-With audio, ffmpeg's silencedetect finds the pauses; the N-1 longest pauses
-(N = number of lines in audio/script.json) split the lines.
+With audio, ffmpeg's silencedetect lists the pauses, and the sentence breaks are
+the N-1 pauses that make each line's length best fit its word count.
 """
 import argparse
 import json
@@ -27,17 +27,48 @@ def duration(path):
     return float(out.strip())
 
 
-def from_audio(path, n):
-    log = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-af", "silencedetect=noise=-38dB:d=0.25", "-f", "null", "-"],
+def from_audio(path, ls):
+    """Pick which pauses are sentence breaks. Pauses inside a sentence (commas,
+    "...") can be as long as the breaks, so choose the n-1 cuts that make each
+    line's length best match its word count, preferring longer pauses."""
+    total = duration(path)
+    log = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-af", "silencedetect=noise=-38dB:d=0.2", "-f", "null", "-"],
                          capture_output=True, text=True).stderr
-    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", log)]
+    starts = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", log)]
     ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", log)]
-    gaps = [(e - s, s, e) for s, e in zip(starts, ends) if s > 0.05]  # skip leading silence
-    if len(gaps) < n - 1:
-        raise SystemExit(f"only {len(gaps)} pauses found for {n} lines; lower the silence threshold")
-    cut = sorted(sorted(gaps, reverse=True)[: n - 1], key=lambda g: g[1])
+    pauses = [(e, e - s) for s, e in zip(starts, ends) if s > 0.05 and e < total - 0.3]
     first = ends[0] if starts and starts[0] <= 0.05 else 0.0
-    return [round(first, 2)] + [round(g[2] - 0.05, 2) for g in cut]
+    n = len(ls)
+    if len(pauses) < n - 1:
+        raise SystemExit(f"only {len(pauses)} pauses found for {n} lines; lower the silence threshold")
+    words = [len(l.replace("...", " ").split()) for l in ls]
+    rate = (total - first) / sum(words)
+    exp = [w * rate for w in words]
+    cand = [(first, 0.0)] + pauses          # candidate line starts (time, pause length)
+    INF = float("inf")
+    # best[i][j]: line i starts at cand[j]
+    best = [[INF] * len(cand) for _ in range(n)]
+    back = [[-1] * len(cand) for _ in range(n)]
+    best[0][0] = 0.0
+    for i in range(1, n):
+        for j in range(1, len(cand)):
+            for k in range(j):
+                if best[i - 1][k] == INF:
+                    continue
+                d = cand[j][0] - cand[k][0]
+                cost = best[i - 1][k] + (d - exp[i - 1]) ** 2 / exp[i - 1] - 2.0 * cand[j][1]
+                if cost < best[i][j]:
+                    best[i][j], back[i][j] = cost, k
+    def total_cost(j):
+        last = total - cand[j][0]
+        return best[n - 1][j] + (last - exp[n - 1]) ** 2 / exp[n - 1]
+    j = min(range(len(cand)), key=total_cost)
+    idx = [j]
+    for i in range(n - 1, 0, -1):
+        j = back[i][j]
+        idx.append(j)
+    idx.reverse()
+    return [round(max(0.0, cand[j][0] - (0.05 if j else 0)), 2) for j in idx]
 
 
 def estimate(total, ls):
@@ -63,7 +94,7 @@ if __name__ == "__main__":
     if a.estimate:
         total, starts, src = a.estimate, estimate(a.estimate, ls), "estimate"
     else:
-        total, starts, src = duration(a.audio), from_audio(a.audio, len(ls)), "audio"
+        total, starts, src = duration(a.audio), from_audio(a.audio, ls), "audio"
     (AUDIO / "timings.json").write_text(json.dumps({"source": src, "audioDuration": total, "starts": starts}, indent=2))
     for s, l in zip(starts, ls):
         print(f"{s:6.2f}s  {l}")

@@ -280,7 +280,7 @@ function renderAt(t) {
   door.rotation.y = -(0.42 + 0.12 * Math.sin(t * 0.9));
 
   // windows: on, on, on ... burst
-  const burst = S[7] + 3.0;
+  const burst = S[7] + 2.75; // "...rồi vỡ tung"
   winMats.forEach((m, i) => {
     const lit = t > S[7] + 0.5 + i * 0.6;
     m.opacity = lit ? 1 : 0;
@@ -303,9 +303,9 @@ function renderAt(t) {
   const bp = binPath(t);
   const running = t > RUN;
   place(bin, bp, t, running ? 2.4 : 1.4, running ? 1.15 : 0.6, running ? 0.12 : 0.05);
-  const turn = clamp01((t - S[10] - 0.25) / 0.55) * (1 - clamp01((t - RUN) / 0.2));
+  const turn = clamp01((t - S[10] - 0.05) / 0.45) * (1 - clamp01((t - RUN) / 0.2));
   bin.neck.rotation.y = ease(turn) * Math.PI * 0.8;
-  const scared = t > S[10] + 0.6 ? 1.7 : 1;
+  const scared = t > S[10] + 0.45 ? 1.7 : 1;
   bin.eyes.forEach((e) => e.scale.setScalar(scared));
   if (t > RUN && bp.x >= AT_CAR.x - 0.01) bin.arms[1].rotation.x = -1.2; // reaches for the door
 
