@@ -20,7 +20,7 @@ node render.mjs             # -> out/street.mp4
 ```
 
 - Xem trước trong trình duyệt: `npx serve .` rồi mở `index.html`.
-- Mặc định là bản realistic (PBR, bầu trời vật lý, AO, sương). Thêm `&style=toon` vào URL để quay về kiểu phẳng có viền đen.
+- Mặc định là bản realistic (PBR, bầu trời vật lý, AO, sương). Mở `index.html?style=toon` để quay về kiểu phẳng có viền đen.
 - Render một khung: `node render.mjs --still 3.5`
 - Đổi kích thước hoặc fps: `node render.mjs --w 1920 --h 1080 --fps 24`
 
