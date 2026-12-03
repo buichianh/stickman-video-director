@@ -48,6 +48,24 @@ def make_seamless(img):
     return Image.fromarray((a * m + rolled * (1 - m)).astype(np.uint8))
 
 
+def surface_maps(tex, strength=2.5):
+    """Guess a normal map (from brightness = height) and a roughness map
+    (bluish pixels = glass = shiny) so the flat photo reacts to light."""
+    a = np.asarray(tex.convert("RGB")).astype(np.float32) / 255
+    h = np.asarray(tex.convert("L").filter(ImageFilter.GaussianBlur(1.2))).astype(np.float32) / 255
+    # wrap-around gradient so seamless textures stay seamless
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * strength
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * strength
+    n = np.dstack([-dx, dy, np.ones_like(h)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    normal = Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8))
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    glass = np.clip((b - np.maximum(r, g) - 0.04) * 8, 0, 1)
+    rough = 0.92 - 0.12 * h - 0.65 * glass
+    rough_img = Image.fromarray((np.clip(rough, 0.05, 1) * 255).astype(np.uint8)).convert("RGB")
+    return normal, rough_img
+
+
 def cut(config_path):
     cfg = json.loads(Path(config_path).read_text())
     src = Image.open(HERE / cfg["source"]).convert("RGB")
@@ -59,7 +77,10 @@ def cut(config_path):
             tex = make_seamless(tex)
         path = out_dir / f'{o["name"]}.png'
         tex.save(path)
-        print("wrote", path.relative_to(HERE))
+        normal, rough = surface_maps(tex)
+        normal.save(out_dir / f'{o["name"]}_normal.png')
+        rough.save(out_dir / f'{o["name"]}_rough.png')
+        print("wrote", path.relative_to(HERE), "+ _normal + _rough")
 
 
 # ------------------------------------------------- sample reference sheet

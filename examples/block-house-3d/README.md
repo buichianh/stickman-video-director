@@ -5,7 +5,7 @@ Một con phố 3D: mỗi ngôi nhà chỉ gồm các khối hộp và mái lăn
 ```
 refs/sample_reference.jpg   ảnh reference (ảnh mẫu, thay bằng ảnh của bạn)
 refs/crops.json             tọa độ 4 góc của từng bề mặt trong ảnh
-make_textures.py            cắt và nắn phối cảnh -> textures/*.png
+make_textures.py            cắt, nắn phối cảnh -> textures/*.png (+ _normal, _rough)
 scene.js                    dựng nhà khối, dán texture, animation
 render.mjs                  Chromium headless -> từng frame -> ffmpeg -> out/street.mp4
 ```
@@ -20,6 +20,7 @@ node render.mjs             # -> out/street.mp4
 ```
 
 - Xem trước trong trình duyệt: `npx serve .` rồi mở `index.html`.
+- Mặc định là bản realistic (PBR, bầu trời vật lý, AO, sương). Thêm `&style=toon` vào URL để quay về kiểu phẳng có viền đen.
 - Render một khung: `node render.mjs --still 3.5`
 - Đổi kích thước hoặc fps: `node render.mjs --w 1920 --h 1080 --fps 24`
 
